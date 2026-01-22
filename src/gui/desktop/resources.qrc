@@ -1,0 +1,7 @@
+<RCC>
+    <qresource prefix="/">
+        <file>sounds/eat.wav</file>
+        <file>sounds/game_over.wav</file>
+        <file>fonts/digital.otf</file>
+    </qresource>
+</RCC>
