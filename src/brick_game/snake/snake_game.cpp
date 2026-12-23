@@ -1,7 +1,7 @@
 #include "snake_game.h"
 
 #include <fstream>
-#include <iostream>
+#include <vector>
 
 namespace s21 {
 
@@ -13,8 +13,12 @@ SnakeGame::SnakeGame()
       speed_(kInitialSpeed),
       rng_(std::random_device()()),
       speed_up_(false) {
-  // Инициализация поля
-  InitField();
+  for (int y = 0; y < kFieldHeight; ++y) {
+    field_rows_[y] = field_[y].data();
+  }
+  for (int y = 0; y < kNextSize; ++y) {
+    next_rows_[y] = next_[y].data();
+  }
 
   // Загрузка рекорда
   LoadHighScore();
@@ -31,39 +35,7 @@ SnakeGame::SnakeGame()
 }
 
 SnakeGame::~SnakeGame() {
-  // Сохранение рекорда
   SaveHighScore();
-
-  // Освобождение памяти
-  FreeField();
-}
-
-void SnakeGame::InitField() {
-  // Выделение памяти для игрового поля
-  field_ = new int*[kFieldHeight];
-  for (int i = 0; i < kFieldHeight; ++i) {
-    field_[i] = new int[kFieldWidth]();
-  }
-
-  // Выделение памяти для следующей фигуры (не используется в змейке)
-  next_ = new int*[4];
-  for (int i = 0; i < 4; ++i) {
-    next_[i] = new int[4]();
-  }
-}
-
-void SnakeGame::FreeField() {
-  // Освобождение памяти для игрового поля
-  for (int i = 0; i < kFieldHeight; ++i) {
-    delete[] field_[i];
-  }
-  delete[] field_;
-
-  // Освобождение памяти для следующей фигуры
-  for (int i = 0; i < 4; ++i) {
-    delete[] next_[i];
-  }
-  delete[] next_;
 }
 
 void SnakeGame::UserInput(UserAction_t action, bool hold) {
@@ -134,12 +106,12 @@ void SnakeGame::UserInput(UserAction_t action, bool hold) {
 
 GameInfo_t SnakeGame::UpdateCurrentState() const {
     GameInfo_t info;
-    info.field = field_;
-    info.next = next_;
+    info.field = field_rows_.data();
+    info.next = next_rows_.data();
     info.score = score_;
     info.high_score = high_score_;
     info.level = level_;
-    info.speed = speed_;
+    info.speed = GetSpeed();
     info.pause = (fsm_.GetCurrentState() == GameState::kPaused);
     return info;
 }
@@ -156,26 +128,16 @@ void SnakeGame::HandleInitialState() {
 }
 
 void SnakeGame::HandleRunningState() {
-    // Движение змейки
-    snake_.Move();
+    const bool ate_apple = snake_.Move(apple_);
 
-    // Проверка столкновения со стеной
-    if (snake_.CheckWallCollision(kFieldWidth, kFieldHeight)) {
-        bool transition_success = fsm_.Transition(GameEvent::kCollision);
-        return;
-    }
-
-    // Проверка столкновения с самой собой
-    if (snake_.CheckSelfCollision()) {
-        bool transition_success = fsm_.Transition(GameEvent::kCollision);
+    if (snake_.CheckWallCollision(kFieldWidth, kFieldHeight) ||
+        snake_.CheckSelfCollision()) {
+        fsm_.Transition(GameEvent::kCollision);
         return;
     }
 
     // Проверка съедания яблока
-    if (snake_.CheckAppleCollision(apple_)) {
-        // Увеличиваем длину змейки
-        snake_.Grow();
-
+    if (ate_apple) {
         // Увеличиваем счет
         score_++;
 
@@ -188,12 +150,10 @@ void SnakeGame::HandleRunningState() {
         // Обновляем уровень и скорость
         UpdateLevelAndSpeed();
 
-        // Создаем новое яблоко
-        SpawnApple();
-
-        // Проверка победы
         if (snake_.GetLength() >= kWinLength) {
             fsm_.Transition(GameEvent::kVictory);
+        } else {
+            SpawnApple();
         }
     }
 }
@@ -240,12 +200,9 @@ void SnakeGame::SpawnApple() {
   }
 }
 
-void SnakeGame::UpdateField() const{
-  // Очищаем поле
-  for (int y = 0; y < kFieldHeight; ++y) {
-    for (int x = 0; x < kFieldWidth; ++x) {
-      field_[y][x] = 0;
-    }
+void SnakeGame::UpdateField() {
+  for (auto& row : field_) {
+    row.fill(0);
   }
 
   // Отмечаем змейку на поле
@@ -256,8 +213,9 @@ void SnakeGame::UpdateField() const{
     }
   }
 
-  // Отмечаем яблоко на поле
-  field_[apple_.y][apple_.x] = 2;
+  if (snake_.GetLength() < kWinLength) {
+    field_[apple_.y][apple_.x] = 2;
+  }
 }
 
 void SnakeGame::Reset() {
@@ -268,6 +226,7 @@ void SnakeGame::Reset() {
   score_ = 0;
   level_ = 1;
   speed_ = kInitialSpeed;
+  speed_up_ = false;
 
   // Создание нового яблока
   SpawnApple();

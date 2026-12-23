@@ -5,6 +5,8 @@
 #include <QTimer>
 #include <QElapsedTimer>
 
+#include <optional>
+
 #include "../models/game_model.h"
 
 namespace s21 {
@@ -42,7 +44,7 @@ private:
     bool direction_changed_;
 
     // Преобразование кода клавиши в действие
-    UserAction_t KeyToAction(int key);
+    std::optional<UserAction_t> KeyToAction(int key);
 
     // Обновление интервала таймера
     void UpdateTimer();

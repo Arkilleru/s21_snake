@@ -1,6 +1,7 @@
 #ifndef S21_GAME_OBJECTS_H_
 #define S21_GAME_OBJECTS_H_
 
+#include <optional>
 #include <vector>
 
 namespace s21 {
@@ -28,14 +29,11 @@ class Snake {
 public:
     Snake(int start_x, int start_y);
 
-    // Перемещение змейки в текущем направлении
-    void Move();
+    // Возвращает true при съедании яблока и сохраняет хвост на этом ходу.
+    bool Move(std::optional<Point> apple = std::nullopt);
 
     // Изменение направления движения
     bool ChangeDirection(Direction new_direction);
-
-    // Увеличение длины змейки
-    void Grow();
 
     // Проверка столкновения с самой собой
     bool CheckSelfCollision() const;

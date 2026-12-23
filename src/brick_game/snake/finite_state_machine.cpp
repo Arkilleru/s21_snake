@@ -21,10 +21,10 @@ void FiniteStateMachine::InitTransitionTable() {
     transition_table_[GameState::kPaused][GameEvent::kTerminate] = GameState::kGameOver;
 
     // Переходы из состояния "Игра окончена"
-    transition_table_[GameState::kGameOver][GameEvent::kStart] = GameState::kInitial;
+    transition_table_[GameState::kGameOver][GameEvent::kStart] = GameState::kRunning;
 
     // Переходы из состояния "Победа"
-    transition_table_[GameState::kWin][GameEvent::kStart] = GameState::kInitial;
+    transition_table_[GameState::kWin][GameEvent::kStart] = GameState::kRunning;
 }
 
 void FiniteStateMachine::RegisterState(GameState state, StateHandler handler) {

@@ -1,8 +1,8 @@
 #ifndef S21_SNAKE_GAME_H_
 #define S21_SNAKE_GAME_H_
 
+#include <array>
 #include <random>
-#include <vector>
 
 #include "finite_state_machine.h"
 #include "game_objects.h"
@@ -46,10 +46,15 @@ public:
     SnakeGame();
     ~SnakeGame();
 
+    SnakeGame(const SnakeGame&) = delete;
+    SnakeGame& operator=(const SnakeGame&) = delete;
+    SnakeGame(SnakeGame&&) = delete;
+    SnakeGame& operator=(SnakeGame&&) = delete;
+
     // Обработка пользовательского ввода
     void UserInput(UserAction_t action, bool hold);
 
-    // Обновление состояния игры
+    // Чтение состояния игры. Указатели принадлежат игре и действительны до её уничтожения.
     GameInfo_t UpdateCurrentState() const;
 
     // Получение текущего состояния игры
@@ -74,6 +79,8 @@ public:
     int GetSpeed() const;
 
 private:
+    static constexpr int kNextSize = 4;
+
     // Конечный автомат
     FiniteStateMachine fsm_;
 
@@ -83,11 +90,11 @@ private:
     // Яблоко
     Point apple_;
 
-    // Игровое поле
-    int** field_;
-
-    // Следующая фигура (не используется в змейке)
-    int** next_;
+    // Формат BrickGame требует изменяемые указатели даже при чтении состояния.
+    mutable std::array<std::array<int, kFieldWidth>, kFieldHeight> field_{};
+    mutable std::array<std::array<int, kNextSize>, kNextSize> next_{};
+    mutable std::array<int*, kFieldHeight> field_rows_{};
+    mutable std::array<int*, kNextSize> next_rows_{};
 
     // Счет и рекорд
     int score_;
@@ -103,14 +110,8 @@ private:
     // Флаг ускорения
     bool speed_up_;
 
-    // Инициализация игрового поля
-    void InitField();
-
-    // Освобождение памяти
-    void FreeField();
-
     // Обновление игрового поля
-    void UpdateField() const;
+    void UpdateField();
 
     // Создание нового яблока
     void SpawnApple();

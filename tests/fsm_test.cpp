@@ -74,6 +74,9 @@ TEST_F(FiniteStateMachineTest, TransitionFromRunningToWin) {
 
     fsm.Update();
     EXPECT_TRUE(state_called[4]);  // Должен вызваться обработчик состояния победы
+
+    EXPECT_TRUE(fsm.Transition(GameEvent::kStart));
+    EXPECT_EQ(fsm.GetCurrentState(), GameState::kRunning);
 }
 
 // Тест недопустимого перехода

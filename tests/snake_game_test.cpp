@@ -1,10 +1,18 @@
 #include <gtest/gtest.h>
 
+#include <type_traits>
+#include <vector>
+
 #include "../src/brick_game/snake/snake_game.h"
 #include "../src/brick_game/snake/game_objects.h"
 
 namespace s21 {
 namespace {
+
+static_assert(!std::is_copy_constructible_v<SnakeGame>);
+static_assert(!std::is_copy_assignable_v<SnakeGame>);
+static_assert(!std::is_move_constructible_v<SnakeGame>);
+static_assert(!std::is_move_assignable_v<SnakeGame>);
 
 // Тест для класса Snake
 class SnakeTest : public ::testing::Test {
@@ -75,13 +83,16 @@ TEST_F(SnakeTest, DirectionChange) {
 
 // Тест увеличения длины змейки
 TEST_F(SnakeTest, Growth) {
-    size_t initial_length = snake.GetLength();
+    const Point apple{6, 5};
+    EXPECT_TRUE(snake.Move(apple));
 
-    // Увеличиваем длину
-    snake.Grow();
+    const std::vector<Point> expected_segments{
+        {6, 5}, {5, 5}, {4, 5}, {3, 5}, {2, 5}};
+    EXPECT_EQ(snake.GetSegments(), expected_segments);
 
-    // Проверяем, что длина увеличилась на 1
-    EXPECT_EQ(snake.GetLength(), initial_length + 1);
+    EXPECT_FALSE(snake.Move(Point{8, 5}));
+    EXPECT_EQ(snake.GetLength(), expected_segments.size());
+    EXPECT_EQ(snake.GetSegments().back(), (Point{3, 5}));
 }
 
 // Тест столкновения с самой собой
@@ -89,20 +100,16 @@ TEST_F(SnakeTest, SelfCollision) {
     // Изначально нет столкновения
     EXPECT_FALSE(snake.CheckSelfCollision());
 
-    // Создаем ситуацию, когда змейка столкнется сама с собой
-    // Мы сделаем это, напрямую модифицируя сегменты змейки
-    std::vector<Point> segments = snake.GetSegments();
-
-    // Устанавливаем голову в то же положение, что и один из сегментов тела
-    segments[0] = segments[2];  // Голова теперь находится в том же месте, что и третий сегмент
-
-    // Получаем доступ к приватным членам класса Snake для тестирования
-    // Это не очень хорошая практика, но для теста это допустимо
-    // Используем reinterpret_cast для доступа к приватным членам
-    std::vector<Point>& snake_segments = *reinterpret_cast<std::vector<Point>*>(&snake);
-    snake_segments = segments;
-
-    // Теперь должно быть обнаружено столкновение
+    // После роста змейка может замкнуть петлю вокруг клетки (5, 5).
+    ASSERT_TRUE(snake.Move(Point{6, 5}));
+    ASSERT_TRUE(snake.ChangeDirection(Direction::kUp));
+    snake.Move();
+    ASSERT_TRUE(snake.ChangeDirection(Direction::kLeft));
+    snake.Move();
+    ASSERT_FALSE(snake.CheckSelfCollision());
+    ASSERT_TRUE(snake.ChangeDirection(Direction::kDown));
+    snake.Move();
+    EXPECT_EQ(snake.GetHead(), (Point{5, 5}));
     EXPECT_TRUE(snake.CheckSelfCollision());
 }
 
@@ -190,47 +197,51 @@ TEST_F(SnakeGameTest, UpdateState) {
 
 // Тест изменения направления змейки
 TEST_F(SnakeGameTest, ChangeDirection) {
-    // Запускаем игру
+    constexpr int x = SnakeGame::kFieldWidth / 2;
+    constexpr int y = SnakeGame::kFieldHeight / 2;
+
     game.UserInput(Start, false);
-
-    // Начальное направление - вправо
-
-    // Меняем направление на вверх
+    const auto before = game.UpdateCurrentState();
+    int* const row_before = before.field[y - 1];
     game.UserInput(Up, false);
 
-    // Обновляем состояние игры
-    game.UpdateCurrentState();
+    EXPECT_NE(game.UpdateCurrentState().field[y - 1][x], 1);
+    game.Update();
 
-    // Проверяем, что змейка не столкнулась (т.е. направление изменилось корректно)
+    const auto after = game.UpdateCurrentState();
+    EXPECT_EQ(after.field[y - 1][x], 1);
+    EXPECT_EQ(after.field, before.field);
+    EXPECT_EQ(after.field[y - 1], row_before);
+    EXPECT_EQ(after.next, before.next);
     EXPECT_EQ(game.GetState(), GameState::kRunning);
 }
 
 // Тест сброса игры
 TEST_F(SnakeGameTest, ResetGame) {
-    // Запускаем игру
+    constexpr int x = SnakeGame::kFieldWidth / 2;
+    constexpr int y = SnakeGame::kFieldHeight / 2;
+
     game.UserInput(Start, false);
+    const auto before = game.UpdateCurrentState();
+    game.UserInput(Action, true);
+    EXPECT_EQ(game.GetSpeed(), SnakeGame::kInitialSpeed / 2);
+    EXPECT_EQ(game.UpdateCurrentState().speed, game.GetSpeed());
+    game.Update();
+    EXPECT_EQ(game.UpdateCurrentState().field[y][x + 1], 1);
 
-    // Делаем несколько ходов
-    for (int i = 0; i < 5; ++i) {
-        game.UpdateCurrentState();
-    }
-
-    // Завершаем игру
     game.UserInput(Terminate, false);
-
-    // Запускаем игру заново
     game.UserInput(Start, false);
 
-    // Проверяем, что игра сбросилась и находится в правильном состоянии
-    // Обновляем проверку на соответствие фактическому состоянию
-    EXPECT_EQ(game.GetScore(), 0);
-    EXPECT_EQ(game.GetLevel(), 1);
-
-    // Проверяем, что состояние игры соответствует начальному или запущенному
-    // (в зависимости от реализации)
-    GameState current_state = game.GetState();
-    EXPECT_TRUE(current_state == GameState::kInitial ||
-                current_state == GameState::kRunning);
+    const auto after = game.UpdateCurrentState();
+    EXPECT_EQ(after.score, 0);
+    EXPECT_EQ(after.level, 1);
+    EXPECT_EQ(after.speed, SnakeGame::kInitialSpeed);
+    EXPECT_EQ(game.GetSpeed(), SnakeGame::kInitialSpeed);
+    EXPECT_EQ(after.field, before.field);
+    EXPECT_EQ(after.next, before.next);
+    EXPECT_EQ(after.field[y][x], 1);
+    EXPECT_NE(after.field[y][x + 1], 1);
+    EXPECT_EQ(game.GetState(), GameState::kRunning);
 }
 
 // Тест механики уровней

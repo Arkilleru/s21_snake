@@ -10,10 +10,9 @@ Snake::Snake(int start_x, int start_y) : direction_(Direction::kRight) {
     segments_.push_back({start_x - 3, start_y});
 }
 
-void Snake::Move() {
+bool Snake::Move(std::optional<Point> apple) {
     // Создаем новую голову в направлении движения
-    Point current_head = segments_.front();
-    Point new_head = current_head;
+    Point new_head = segments_.front();
 
     switch (direction_) {
     case Direction::kUp:
@@ -33,8 +32,11 @@ void Snake::Move() {
     // Добавляем новую голову в начало
     segments_.insert(segments_.begin(), new_head);
 
-    // Удаляем последний сегмент (хвост)
-    segments_.pop_back();
+    const bool ate_apple = apple && CheckAppleCollision(*apple);
+    if (!ate_apple) {
+        segments_.pop_back();
+    }
+    return ate_apple;
 }
 
 bool Snake::ChangeDirection(Direction new_direction) {
@@ -48,11 +50,6 @@ bool Snake::ChangeDirection(Direction new_direction) {
 
     direction_ = new_direction;
     return true;
-}
-
-void Snake::Grow() {
-    // Дублируем последний сегмент для роста
-    segments_.push_back(segments_.back());
 }
 
 bool Snake::CheckSelfCollision() const {

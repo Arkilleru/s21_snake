@@ -50,7 +50,11 @@ void GameController::TerminateGame() {
 }
 
 void GameController::HandleKeyPress(int key) {
-  UserAction_t action = KeyToAction(key);
+  const auto mapped_action = KeyToAction(key);
+  if (!mapped_action) {
+    return;
+  }
+  const UserAction_t action = *mapped_action;
 
   // Обработка особых действий
   if (action == Start) {
@@ -78,11 +82,9 @@ void GameController::HandleKeyPress(int key) {
 }
 
 void GameController::HandleKeyRelease(int key) {
-  UserAction_t action = KeyToAction(key);
-
   // Обработка только для Action (отключение ускорения)
-  if (action == Action) {
-    model_->HandleAction(action, false);
+  if (KeyToAction(key) == Action) {
+    model_->HandleAction(Action, false);
   }
 }
 
@@ -130,7 +132,7 @@ void GameController::UpdateGame() {
     is_updating = false;
 }
 
-UserAction_t GameController::KeyToAction(int key) {
+std::optional<UserAction_t> GameController::KeyToAction(int key) {
     switch (key) {
     case Qt::Key_Space:
     case Qt::Key_Return:
@@ -151,7 +153,7 @@ UserAction_t GameController::KeyToAction(int key) {
     case Qt::Key_Control:
         return Action;
     default:
-        return Start;
+        return std::nullopt;
     }
 }
 
